@@ -1,0 +1,42 @@
+name: Build iOS
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Instalar XcodeGen
+        run: brew install xcodegen
+
+      - name: Gerar projeto
+        run: xcodegen
+
+      - name: Compilar (sem assinatura)
+        run: |
+          xcodebuild \
+            -project SemAcucar.xcodeproj \
+            -scheme SemAcucar \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Empacotar .ipa
+        run: |
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/SemAcucar.app Payload/
+          zip -qr SemAcucar.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SemAcucar-ipa
+          path: SemAcucar.ipa
