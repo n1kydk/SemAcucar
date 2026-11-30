@@ -263,7 +263,7 @@
   // - 2º açúcar na mesma semana (dom→sáb) zera; depois o contador semanal recomeça.
   // Tudo derivado de (início + dias com açúcar), então desmarcar desfaz o reset também.
   function summarize(startKey, sugar, today) {
-    const s = { current: 0, best: 0, total: 0, sugarThisWeek: 0, resetThisWeek: false, resetDays: new Set() };
+    const s = { current: 0, best: 0, total: 0, earned: 0, sugarThisWeek: 0, resetThisWeek: false, resetDays: new Set() };
     if (!startKey) return s;
     let day = fromKey(startKey);
     if (day > today) return s;
@@ -277,6 +277,7 @@
         if (count >= 2) { s.current = 0; count = 0; resetInWeek = true; s.resetDays.add(k); }
       } else {
         s.current++; s.total++; s.best = Math.max(s.best, s.current);
+        if (day < today) s.earned++; // moeda só cai quando o dia termina (meia-noite)
       }
       day = addDays(day, 1);
     }
@@ -320,7 +321,7 @@
   }
 
   // ---------- Lojinha ----------
-  // 1 moeda por dia sem açúcar (o mesmo número do "Total"). Desmarcar/marcar dias ajusta sozinho.
+  // 1 moeda por dia sem açúcar já terminado: cai à meia-noite. Desmarcar/marcar dias ajusta sozinho.
   const SHOP = [
     { id: "docinho", emoji: "🍰", name: "Docinho leve", price: 10, monthly: 1 },
     { id: "praia", emoji: "🏖️", name: "Uma ida à praia", price: 5, total: 3 },
@@ -328,7 +329,7 @@
   ];
   const itemById = id => SHOP.find(i => i.id === id);
   const spent = () => state.purchases.reduce((s, p) => s + (itemById(p.item)?.price || 0), 0);
-  const coins = () => Math.max(0, summary.total - spent());
+  const coins = () => Math.max(0, summary.earned - spent());
   const monthOf = k => k.slice(0, 7);
 
   function itemState(it) {
@@ -622,7 +623,7 @@
           <div class="card balance">
             <div class="n">🪙 ${c}</div>
             <div class="l">${c === 1 ? "moeda" : "moedas"}</div>
-            <div class="h">Cada dia sem açúcar vale 1 moeda 💗</div>
+            <div class="h">Cada dia sem açúcar vale 1 moeda 💗<br>Ela cai à meia-noite, quando o dia termina 🌙</div>
           </div>
           <div class="section-label">Recompensas</div>
           <div class="card">${items}</div>
