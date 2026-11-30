@@ -246,14 +246,15 @@
   }
   .vchip.has { background: #FFE08A; box-shadow: 0 0 0 2px #F6C343 inset; animation: shine 1.6s ease-in-out infinite alternate; }
   @keyframes shine { to { box-shadow: 0 0 0 2px #F6C343 inset, 0 0 14px rgba(246,195,67,.8); } }
-  .flames { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin: 16px 0 10px; }
-  .flame {
-    aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; font-size: 18px;
-    background: var(--bg-top);
+  .track { position: relative; height: 12px; border-radius: 999px; background: var(--bg-top); margin: 26px 8px 34px; }
+  .track .fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #FFB86B, #F08A24); transition: width .5s; }
+  .mark { position: absolute; top: 50%; transform: translate(-50%, -50%); text-align: center; }
+  .mark .mk {
+    width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-size: 17px;
+    background: #fff; border: 2px solid var(--pink-soft); filter: grayscale(1); opacity: .7;
   }
-  .flame.done { background: #FFD9A8; }
-  .flame.now { box-shadow: inset 0 0 0 2.5px #F08A24; animation: beat .9s ease-in-out infinite alternate; }
-  .flame.goal { opacity: .55; }
+  .mark.got .mk { filter: none; opacity: 1; background: #FFE08A; border-color: #F6C343; }
+  .mark .ml { position: absolute; top: 38px; left: 50%; transform: translateX(-50%); font-size: 12px; font-weight: 700; color: var(--text-soft); }
   .streak-msg { font-size: 14px; font-weight: 600; color: var(--text-soft); text-align: center; }
   .ticket {
     position: relative; text-align: center; padding: 22px 18px;
@@ -292,23 +293,31 @@
   // - Dia com açúcar não soma, mas não zera.
   // - 2º açúcar na mesma semana (dom→sáb) zera; depois o contador semanal recomeça.
   // Tudo derivado de (início + dias com açúcar), então desmarcar desfaz o reset também.
+  // Desafio vai até 31/12. Vouchers fixos: 7, 15 e 30 dias perfeitos seguidos (cada um só 1 vez).
+  const END_KEY = "2026-12-31";
+  const END = fromKey(END_KEY);
+  const MILESTONES = [7, 15, 30];
+
   function summarize(startKey, sugar, today) {
-    const s = { current: 0, best: 0, total: 0, earned: 0, perfectRun: 0, bestPerfect: 0, vouchers: 0, sugarThisWeek: 0, resetThisWeek: false, resetDays: new Set() };
+    const s = { current: 0, best: 0, total: 0, earned: 0, perfectRun: 0, bestPerfect: 0,
+                vouchers: 0, milestones: {}, sugarThisWeek: 0, resetThisWeek: false, resetDays: new Set() };
     if (!startKey) return s;
     let day = fromKey(startKey);
     if (day > today) return s;
     let week = null, count = 0, resetInWeek = false;
-    while (day <= today) {
+    while (day <= today && day <= END) {
       const ws = weekStartKey(day);
       if (ws !== week) { week = ws; count = 0; resetInWeek = false; }
       const k = keyOf(day);
       // Sequência perfeita (estilo Duolingo): qualquer doce zera; conta só dias já terminados.
-      // A cada 7 dias perfeitos seguidos, 1 voucher.
       if (sugar.has(k)) s.perfectRun = 0;
       else if (day < today) {
         s.perfectRun++;
         s.bestPerfect = Math.max(s.bestPerfect, s.perfectRun);
-        if (s.perfectRun % 7 === 0) s.vouchers++;
+        if (MILESTONES.includes(s.perfectRun) && !s.milestones[s.perfectRun]) {
+          s.milestones[s.perfectRun] = keyOf(addDays(day, 1)); // cai à meia-noite
+          s.vouchers++;
+        }
       }
 
       if (sugar.has(k)) {
@@ -345,13 +354,15 @@
   function status(d) {
     if (!state.startKey) return "future";
     if (d < fromKey(state.startKey)) return "off";
-    if (d > today) return "off";
+    if (d > today || d > END) return "off";
     const k = keyOf(d);
     if (summary.resetDays.has(k)) return "reset";
     if (sugar.has(k)) return "sugar";
     return d.getTime() === today.getTime() ? "today" : "clean";
   }
-  const editable = d => state.startKey && d >= fromKey(state.startKey) && d <= today;
+  const editable = d => state.startKey && d >= fromKey(state.startKey) && d <= today && d <= END;
+  const ended = () => today > END;
+  const daysLeft = () => Math.round((END - today) / 86400000) + 1; // inclui hoje
 
   function toggleSugar(d) {
     const k = keyOf(d);
@@ -374,23 +385,30 @@
 
   const vouchersLeft = () => Math.max(0, summary.vouchers - state.vouchersUsed.length);
 
+  const ord = i => `${i + 1}º`;
+
   function streakCardHTML() {
     const run = summary.perfectRun;
     const ateToday = sugar.has(keyOf(today));
-    const inCycle = run % 7;
     const v = vouchersLeft();
-    let flames = "";
-    for (let i = 0; i < 7; i++) {
-      if (i < inCycle) flames += `<div class="flame done">🔥</div>`;
-      else if (i === inCycle && !ateToday) flames += `<div class="flame now">${i === 6 ? "🎟️" : ""}</div>`;
-      else flames += `<div class="flame${i === 6 ? " goal" : ""}">${i === 6 ? "🎟️" : ""}</div>`;
-    }
-    const left = 7 - inCycle;
+    const nextIdx = MILESTONES.findIndex(m => !summary.milestones[m]);
+    const next = MILESTONES[nextIdx];
+    const pct = Math.min(run, 30) / 30 * 100;
+    const marks = MILESTONES.map((m, i) => `
+      <div class="mark${summary.milestones[m] ? " got" : ""}" style="left:${m / 30 * 100}%">
+        <div class="mk">🎟️</div><div class="ml">${m}d</div>
+      </div>`).join("");
+
     let msg;
-    if (ateToday) msg = "Hoje teve docinho, a sequência perfeita recomeça amanhã 🔥";
-    else if (run > 0 && inCycle === 0) msg = "🎉 Semana perfeita! Voucher ganho. Bora pra próxima!";
-    else if (left === 1) msg = "Último dia! Termina hoje sem doce e o voucher cai à meia-noite 🎟️";
-    else msg = `Faltam ${left} dias sem doce pro voucher 🎟️`;
+    if (ended()) msg = `🏁 Desafio encerrado! Você ganhou ${summary.vouchers} de 3 vouchers`;
+    else if (nextIdx === -1) msg = "👑 Você ganhou os 3 vouchers! Rainha do sem açúcar";
+    else if (ateToday) msg = "Hoje teve docinho, a sequência perfeita recomeça amanhã 🔥";
+    else {
+      const need = next - run;
+      if (need > daysLeft()) msg = `O ${ord(nextIdx)} voucher (${next} dias) não dá mais até 31/12, mas segue firme! 💪`;
+      else if (need === 1) msg = `Último dia! Termina hoje sem doce e o ${ord(nextIdx)} voucher cai à meia-noite 🎟️`;
+      else msg = `Faltam ${need} dias sem doce pro ${ord(nextIdx)} voucher 🎟️`;
+    }
     return `
       <button class="card streak" data-act="vouchers">
         <div class="streak-top">
@@ -401,7 +419,7 @@
           </div>
           <div class="vchip${v ? " has" : ""}">🎟️ ${v}</div>
         </div>
-        <div class="flames">${flames}</div>
+        <div class="track"><div class="fill" style="width:${pct}%"></div>${marks}</div>
         <div class="streak-msg">${msg}</div>
       </button>`;
   }
@@ -423,11 +441,20 @@
           </div>
           <div style="height:14px"></div>
           <button class="btn" data-act="ask-voucher" ${v ? "" : "disabled style=\"opacity:.45\""}>Usar um voucher 🎟️</button>
+          <div class="section-label">Seus vouchers</div>
+          <div class="card">${MILESTONES.map((m, i) => {
+            const got = summary.milestones[m];
+            return `<div class="hist"><span style="${got ? "" : "filter:grayscale(1);opacity:.5"}">🎟️</span>
+              <div>${ord(i)} voucher · ${m} dias perfeitos
+                <div class="d">${got ? `Ganho em ${fmt(fromKey(got), { day: "numeric", month: "long" })} ✨` : `Bloqueado · faltam ${Math.max(0, m - summary.perfectRun)} dias seguidos`}</div>
+              </div></div>`;
+          }).join("")}</div>
           <div class="section-label">Como ganhar</div>
           <div class="card">
             <div class="rule"><span>🔥</span><span>Cada dia inteiro sem nenhum doce soma +1 na sequência perfeita.</span></div>
-            <div class="rule"><span>🎟️</span><span>A cada 7 dias seguidos, você ganha 1 voucher (cai à meia-noite do 7º dia).</span></div>
+            <div class="rule"><span>🎟️</span><span>São 3 vouchers: com 7, 15 e 30 dias perfeitos seguidos. Cada um você ganha uma vez só, e ele cai à meia-noite.</span></div>
             <div class="rule"><span>🍬</span><span>Qualquer doce zera a sequência perfeita, mas os vouchers que você já ganhou ficam guardados.</span></div>
+            <div class="rule"><span>🏁</span><span>O desafio vai até 31 de dezembro.</span></div>
             <div class="rule" style="margin:0"><span>🏆</span><span>Seu recorde: ${summary.bestPerfect} ${summary.bestPerfect === 1 ? "dia" : "dias"} perfeitos seguidos.</span></div>
           </div>
           <div class="section-label">Vouchers usados</div>
@@ -620,6 +647,7 @@
           <div class="pills">
             <div class="pill">🏆 Recorde: ${summary.best}</div>
             <div class="pill">🌸 Total: ${summary.total}</div>
+            ${ended() ? "" : `<div class="pill">🏁 ${daysLeft() === 1 ? "Último dia!" : `${daysLeft()} dias até 31/12`}</div>`}
           </div>
         </div>
 
@@ -635,7 +663,11 @@
           </div>
         </div>
 
-        ${ateToday ? `
+        ${ended() ? `
+          <div class="card ate">
+            <h3 style="color:var(--pink-deep)">🏁 Desafio concluído!</h3>
+            <p>Você foi até 31 de dezembro 💗<br>${summary.total} dias sem açúcar no total, recorde de ${summary.best} seguidos e ${summary.vouchers} de 3 vouchers.<br>Que orgulho! 👑</p>
+          </div>` : ateToday ? `
           <div class="card ate">
             <h3>🍬 Hoje não contou</h3>
             <p>Tudo bem! Amanhã é um novo dia pra somar 💗</p>
