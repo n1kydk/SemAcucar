@@ -1,0 +1,582 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>Sem Açúcar</title>
+<meta name="theme-color" content="#FFE4EF">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Sem Açúcar">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="manifest" href="manifest.json">
+<style>
+  :root {
+    --bg-top: #FFE4EF; --bg-bottom: #FFF5F9;
+    --pink-soft: #FFD3E3; --pink-clean: #FFB3CE; --pink: #FF8DB7; --pink-deep: #EC5C93;
+    --text: #6E2C4D; --text-soft: #A8698A;
+    --red: #E0122F; --red-deep: #A90B24;
+    --font: ui-rounded, "SF Pro Rounded", "Nunito", system-ui, -apple-system, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
+  body {
+    font-family: var(--font); color: var(--text);
+    background: var(--bg-bottom);
+    -webkit-user-select: none; user-select: none;
+    -webkit-text-size-adjust: 100%;
+    touch-action: manipulation;
+  }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+  input { font: inherit; -webkit-user-select: text; user-select: text; }
+
+  /* Fundo rosa de bolinhas */
+  .polka {
+    position: fixed; inset: 0; z-index: -1;
+    background:
+      radial-gradient(circle, rgba(255,255,255,.6) 3.5px, transparent 4px) 0 0 / 34px 34px,
+      radial-gradient(circle, rgba(255,255,255,.6) 3.5px, transparent 4px) 17px 17px / 34px 34px,
+      linear-gradient(var(--bg-top), var(--bg-bottom));
+  }
+
+  .page {
+    max-width: 480px; margin: 0 auto;
+    padding: calc(env(safe-area-inset-top) + 14px) 20px calc(env(safe-area-inset-bottom) + 40px);
+    display: flex; flex-direction: column; gap: 20px;
+  }
+
+  .card {
+    position: relative;
+    background: #fff; border: 2px solid var(--pink-soft); border-radius: 28px;
+    padding: 20px; box-shadow: 0 6px 14px rgba(236,92,147,.15);
+  }
+
+  /* Header */
+  .header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .hello { font-size: 28px; font-weight: 800; line-height: 1.15; }
+  .date { font-size: 15px; font-weight: 500; color: var(--text-soft); margin-top: 2px; }
+  .gear {
+    width: 44px; height: 44px; border-radius: 50%; background: #fff; flex-shrink: 0;
+    display: grid; place-items: center; box-shadow: 0 3px 6px rgba(236,92,147,.15);
+  }
+
+  /* Contador */
+  .counter { text-align: center; padding: 28px 20px 24px; }
+  .counter .ribbon { position: absolute; top: -18px; right: -4px; font-size: 40px; transform: rotate(18deg); }
+  .beat { font-size: 34px; display: inline-block; animation: beat .9s ease-in-out infinite alternate; }
+  @keyframes beat { from { transform: scale(.95); } to { transform: scale(1.12); } }
+  .big {
+    font-size: 96px; font-weight: 900; line-height: 1.05; letter-spacing: -2px;
+    background: linear-gradient(var(--pink), var(--pink-deep));
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    display: inline-block;
+  }
+  .pop { animation: pop .45s cubic-bezier(.3,1.6,.5,1); }
+  @keyframes pop { from { transform: scale(.6); opacity: .3; } to { transform: scale(1); opacity: 1; } }
+  .unit { font-size: 20px; font-weight: 700; }
+  .milestone { font-size: 14px; font-weight: 500; color: var(--text-soft); margin-top: 8px; }
+  .pills { display: flex; gap: 10px; justify-content: center; margin-top: 16px; flex-wrap: wrap; }
+  .pill {
+    background: var(--bg-top); border-radius: 999px; padding: 8px 14px;
+    font-size: 14px; font-weight: 700; color: var(--pink-deep);
+  }
+
+  /* Semana */
+  .week { display: flex; align-items: center; gap: 16px; }
+  .dots { display: flex; gap: 6px; }
+  .dot { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-size: 18px; background: var(--bg-top); }
+  .dot.on { background: var(--red); }
+  .week-label { font-size: 13px; font-weight: 700; color: var(--text-soft); text-transform: uppercase; letter-spacing: .3px; }
+  .week-msg { font-size: 15px; font-weight: 600; margin-top: 3px; }
+  .week-msg.warn { color: var(--red); }
+
+  /* Botão grande */
+  .btn {
+    width: 100%; padding: 18px; border-radius: 999px;
+    font-size: 19px; font-weight: 800; color: #fff;
+    background: var(--fill, var(--pink-deep));
+    border: 2px solid rgba(255,255,255,.5);
+    box-shadow: 0 6px 10px color-mix(in srgb, var(--fill, var(--pink-deep)) 40%, transparent);
+    transition: transform .15s;
+  }
+  .btn:active { transform: scale(.96); }
+  .btn.red { --fill: var(--red); }
+
+  .ate { text-align: center; }
+  .ate h3 { font-size: 18px; font-weight: 700; color: var(--red); }
+  .ate p { font-size: 14px; font-weight: 500; color: var(--text-soft); margin-top: 8px; }
+  .link { font-size: 14px; font-weight: 600; color: var(--pink-deep); margin-top: 10px; padding: 6px; }
+
+  /* Calendário */
+  .cal-head { display: flex; align-items: center; justify-content: space-between; }
+  .cal-title { font-size: 19px; font-weight: 800; }
+  .arrow { width: 36px; height: 36px; border-radius: 50%; background: var(--bg-top); display: grid; place-items: center; }
+  .grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+  .wd { text-align: center; font-size: 13px; font-weight: 700; color: var(--text-soft); margin: 14px 0 6px; }
+  .day {
+    position: relative; aspect-ratio: 1; border-radius: 50%;
+    display: grid; place-items: center;
+    font-size: 15px; font-weight: 600;
+    transition: background-color .3s, transform .15s;
+  }
+  .day:active.edit { transform: scale(.9); }
+  .day span { position: relative; }
+  .day svg.h { position: absolute; width: 70%; height: 70%; fill: rgba(255,255,255,.35); }
+  .day.clean { background: var(--pink-clean); }
+  .day.today { background: var(--pink-soft); }
+  .day.sugar { background: var(--red); color: #fff; }
+  .day.reset { background: var(--red-deep); color: #fff; }
+  .day.off { color: rgba(168,105,138,.5); }
+  .day.is-today { font-weight: 900; box-shadow: inset 0 0 0 2.5px var(--pink-deep); }
+  .day .broken { position: absolute; top: -4px; right: -3px; font-size: 11px; }
+  .legend { display: flex; justify-content: center; gap: 14px; margin-top: 14px; flex-wrap: wrap; }
+  .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 50%; vertical-align: -1px; margin-right: 5px; }
+  .legend span { font-size: 12px; font-weight: 600; color: var(--text-soft); }
+
+  /* Onboarding */
+  .hero { text-align: center; padding-top: 36px; }
+  .hero .bow { font-size: 90px; line-height: 1; }
+  .hero h1 { font-size: 32px; font-weight: 900; margin-top: 18px; }
+  .hero p { font-size: 16px; font-weight: 500; color: var(--text-soft); margin-top: 8px; }
+  .field { display: flex; flex-direction: column; gap: 8px; margin-bottom: 18px; }
+  .field label { font-size: 15px; font-weight: 700; }
+  .input {
+    width: 100%; font-size: 17px; font-weight: 500; color: var(--text);
+    padding: 14px; border-radius: 16px; background: var(--bg-bottom);
+    border: 2px solid var(--pink-soft); outline: none; -webkit-appearance: none; appearance: none;
+    min-height: 52px;
+  }
+  .input:focus { border-color: var(--pink); }
+  .rules h4 { font-size: 15px; font-weight: 700; margin-bottom: 8px; }
+  .rule { display: flex; gap: 8px; font-size: 14px; font-weight: 500; color: var(--text-soft); margin-bottom: 8px; line-height: 1.35; }
+
+  /* Overlays */
+  .scrim {
+    position: fixed; inset: 0; z-index: 10;
+    background: rgba(110,44,77,.35);
+    display: flex; align-items: center; justify-content: center;
+    animation: fade .25s ease;
+  }
+  .scrim.bottom { align-items: flex-end; }
+  @keyframes fade { from { opacity: 0; } }
+  .notice {
+    position: relative; width: calc(100% - 64px); max-width: 360px;
+    background: #fff; border: 3px solid var(--pink-soft); border-radius: 32px;
+    padding: 34px 26px 26px; text-align: center;
+    animation: zoom .35s cubic-bezier(.3,1.4,.5,1);
+  }
+  @keyframes zoom { from { transform: scale(.85); opacity: 0; } }
+  .notice .bow { position: absolute; top: -30px; left: 50%; transform: translateX(-50%); font-size: 44px; }
+  .notice .emoji { font-size: 64px; line-height: 1.1; }
+  .notice h2 { font-size: 24px; font-weight: 900; margin-top: 12px; }
+  .notice p { font-size: 16px; font-weight: 500; margin: 12px 0 20px; white-space: pre-line; line-height: 1.4; }
+
+  .sheet {
+    width: 100%; max-width: 480px;
+    padding: 8px 10px calc(env(safe-area-inset-bottom) + 10px);
+    animation: up .3s cubic-bezier(.2,.9,.3,1);
+  }
+  @keyframes up { from { transform: translateY(100%); } }
+  .sheet-group { background: rgba(255,255,255,.96); border-radius: 16px; overflow: hidden; margin-bottom: 8px; }
+  .sheet-title { padding: 14px; text-align: center; font-size: 13px; font-weight: 600; color: var(--text-soft); border-bottom: 1px solid var(--pink-soft); }
+  .sheet-btn { display: block; width: 100%; padding: 17px; font-size: 18px; font-weight: 600; color: var(--pink-deep); }
+  .sheet-btn + .sheet-btn { border-top: 1px solid var(--pink-soft); }
+  .sheet-btn.danger { color: var(--red); }
+  .sheet-btn.cancel { font-weight: 800; }
+
+  .settings {
+    width: 100%; max-width: 480px; height: calc(100% - env(safe-area-inset-top) - 20px);
+    background: var(--bg-bottom); border-radius: 24px 24px 0 0; overflow-y: auto;
+    padding: 0 20px calc(env(safe-area-inset-bottom) + 30px);
+    animation: up .3s cubic-bezier(.2,.9,.3,1);
+    -webkit-overflow-scrolling: touch;
+  }
+  .settings-bar {
+    position: sticky; top: 0; background: var(--bg-bottom); z-index: 1;
+    display: flex; align-items: center; justify-content: center; padding: 18px 0 12px;
+    font-size: 17px; font-weight: 800;
+  }
+  .settings-bar button { position: absolute; right: 0; font-size: 17px; font-weight: 800; color: var(--pink-deep); padding: 6px; }
+  .section-label { font-size: 13px; font-weight: 600; color: var(--text-soft); text-transform: uppercase; margin: 18px 4px 6px; }
+  .section-foot { font-size: 13px; color: var(--text-soft); margin: 6px 4px 0; line-height: 1.35; }
+  .settings .card { padding: 16px; border-radius: 18px; }
+</style>
+</head>
+<body>
+<div class="polka"></div>
+<main id="app"></main>
+<div id="overlay"></div>
+
+<script>
+(() => {
+  "use strict";
+
+  // ---------- Datas ----------
+  const pad = n => String(n).padStart(2, "0");
+  const keyOf = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const fromKey = k => { const [y, m, d] = k.split("-").map(Number); return new Date(y, m - 1, d); };
+  const startOfDay = d => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+  // Semana começa no domingo
+  const weekStartKey = d => keyOf(addDays(d, -d.getDay()));
+  const todayDate = () => startOfDay(new Date());
+  const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+  const fmt = (d, opts) => new Intl.DateTimeFormat("pt-BR", opts).format(d);
+
+  // ---------- Regras ----------
+  // - Todo dia sem açúcar (incluindo hoje) soma +1.
+  // - Dia com açúcar não soma, mas não zera.
+  // - 2º açúcar na mesma semana (dom→sáb) zera; depois o contador semanal recomeça.
+  // Tudo derivado de (início + dias com açúcar), então desmarcar desfaz o reset também.
+  function summarize(startKey, sugar, today) {
+    const s = { current: 0, best: 0, total: 0, sugarThisWeek: 0, resetThisWeek: false, resetDays: new Set() };
+    if (!startKey) return s;
+    let day = fromKey(startKey);
+    if (day > today) return s;
+    let week = null, count = 0, resetInWeek = false;
+    while (day <= today) {
+      const ws = weekStartKey(day);
+      if (ws !== week) { week = ws; count = 0; resetInWeek = false; }
+      const k = keyOf(day);
+      if (sugar.has(k)) {
+        count++;
+        if (count >= 2) { s.current = 0; count = 0; resetInWeek = true; s.resetDays.add(k); }
+      } else {
+        s.current++; s.total++; s.best = Math.max(s.best, s.current);
+      }
+      day = addDays(day, 1);
+    }
+    s.sugarThisWeek = count;
+    s.resetThisWeek = resetInWeek;
+    return s;
+  }
+
+  // ---------- Dados (ficam no aparelho) ----------
+  const LS = "semacucar.v1";
+  let state = { name: "", startKey: null, sugarDays: [] };
+  try { Object.assign(state, JSON.parse(localStorage.getItem(LS)) || {}); } catch {}
+  let sugar = new Set(state.sugarDays);
+  const save = () => { state.sugarDays = [...sugar].sort(); localStorage.setItem(LS, JSON.stringify(state)); };
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+
+  let today = todayDate();
+  let summary = summarize(state.startKey, sugar, today);
+  const recompute = () => { summary = summarize(state.startKey, sugar, today); };
+
+  let viewMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+  let lastStreak = null;
+
+  function status(d) {
+    if (!state.startKey) return "future";
+    if (d < fromKey(state.startKey)) return "off";
+    if (d > today) return "off";
+    const k = keyOf(d);
+    if (summary.resetDays.has(k)) return "reset";
+    if (sugar.has(k)) return "sugar";
+    return d.getTime() === today.getTime() ? "today" : "clean";
+  }
+  const editable = d => state.startKey && d >= fromKey(state.startKey) && d <= today;
+
+  function toggleSugar(d) {
+    const k = keyOf(d);
+    if (sugar.has(k)) { sugar.delete(k); save(); recompute(); return "removed"; }
+    sugar.add(k); save(); recompute();
+    return summary.resetDays.has(k) ? "reset" : "counted";
+  }
+
+  // ---------- Helpers de HTML ----------
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const app = document.getElementById("app");
+  const overlay = document.getElementById("overlay");
+  const HEART = '<svg class="h" viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-9.6-9.3C.9 8.2 3 4.5 6.6 4.5c2.1 0 3.6 1.2 5.4 3.2 1.8-2 3.3-3.2 5.4-3.2 3.6 0 5.7 3.7 4.2 7.2C19.5 16.4 12 21 12 21z"/></svg>';
+  const chev = dir => `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#EC5C93" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="${dir < 0 ? "15 5 8 12 15 19" : "9 5 16 12 9 19"}"/></svg>`;
+  const GEAR = (() => {
+    let teeth = "";
+    for (let i = 0; i < 8; i++) teeth += `<rect x="10.2" y="1.5" width="3.6" height="5" rx="1.2" transform="rotate(${i * 45} 12 12)"/>`;
+    return `<svg width="22" height="22" viewBox="0 0 24 24" fill="#EC5C93">${teeth}<circle cx="12" cy="12" r="7.2"/><circle cx="12" cy="12" r="2.9" fill="#fff"/></svg>`;
+  })();
+
+  const rulesHTML = `
+    <div class="rules">
+      <h4>Como funciona</h4>
+      <div class="rule"><span>🌸</span><span>Cada dia sem açúcar soma +1 automaticamente.</span></div>
+      <div class="rule"><span>🍬</span><span>Comeu açúcar? O dia não conta, mas a sequência continua.</span></div>
+      <div class="rule"><span>💔</span><span>Comeu 2 vezes na mesma semana? Aí a contagem zera.</span></div>
+    </div>`;
+
+  // ---------- Telas ----------
+  function render() {
+    if (!state.startKey) { renderOnboarding(); return; }
+    renderHome();
+  }
+
+  function renderOnboarding() {
+    const t = keyOf(today);
+    app.innerHTML = `
+      <div class="page">
+        <div class="hero">
+          <div class="bow">🎀</div>
+          <h1>Diário sem açúcar</h1>
+          <p>Um dia de cada vez, com muito carinho 💗</p>
+        </div>
+        <div class="card">
+          <div class="field">
+            <label for="ob-name">Como posso te chamar?</label>
+            <input id="ob-name" class="input" placeholder="Seu nome ou apelido" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="ob-date">Desde quando você está sem açúcar?</label>
+            <input id="ob-date" class="input" type="date" value="${t}" max="${t}">
+          </div>
+          ${rulesHTML}
+        </div>
+        <button class="btn" data-act="start">Começar 💗</button>
+      </div>`;
+  }
+
+  function milestoneText(n) {
+    const goals = [[7, "1 semana"], [14, "2 semanas"], [30, "1 mês"], [60, "2 meses"], [100, "100 dias"], [180, "6 meses"], [365, "1 ano"]];
+    if (n === 0) return summary.resetThisWeek ? "Recomeço também é coragem ✨" : "Hoje começa uma nova sequência ✨";
+    const hit = goals.find(g => g[0] === n);
+    if (hit) return `🎉 ${hit[1]} sem açúcar! Que orgulho!`;
+    const next = goals.find(g => g[0] > n);
+    if (next) { const left = next[0] - n; return `Faltam ${left} ${left === 1 ? "dia" : "dias"} pra ${next[1]} 💪`; }
+    return "Você é imparável! 👑";
+  }
+
+  function weekMessage() {
+    if (summary.sugarThisWeek === 1) return "1 deslize. Mais um e a contagem zera ⚠️";
+    if (summary.resetThisWeek) return "A contagem zerou essa semana. Bora recomeçar! 🎀";
+    return "Nenhum deslize! A semana renova no domingo ✨";
+  }
+
+  function calendarHTML() {
+    const y = viewMonth.getFullYear(), m = viewMonth.getMonth();
+    const first = new Date(y, m, 1);
+    const daysIn = new Date(y, m + 1, 0).getDate();
+    let cells = "";
+    for (let i = 0; i < first.getDay(); i++) cells += "<div></div>";
+    for (let d = 1; d <= daysIn; d++) {
+      const date = new Date(y, m, d);
+      const st = status(date);
+      const isToday = date.getTime() === today.getTime();
+      const can = editable(date);
+      cells += `<button class="day ${st}${isToday ? " is-today" : ""}${can ? " edit" : ""}" ${can ? `data-day="${keyOf(date)}"` : "disabled"}>
+        ${st === "clean" ? HEART : ""}<span>${d}</span>${st === "reset" ? '<span class="broken">💔</span>' : ""}
+      </button>`;
+    }
+    const wds = ["D", "S", "T", "Q", "Q", "S", "S"].map(w => `<div class="wd">${w}</div>`).join("");
+    return `
+      <div class="card">
+        <div class="cal-head">
+          <button class="arrow" data-month="-1" aria-label="Mês anterior">${chev(-1)}</button>
+          <div class="cal-title">${cap(fmt(viewMonth, { month: "long", year: "numeric" }))}</div>
+          <button class="arrow" data-month="1" aria-label="Próximo mês">${chev(1)}</button>
+        </div>
+        <div class="grid">${wds}${cells}</div>
+        <div class="legend">
+          <span><i style="background:var(--pink-clean)"></i>Sem açúcar</span>
+          <span><i style="background:var(--red)"></i>Comeu</span>
+          <span><i style="background:var(--red-deep)"></i>Zerou 💔</span>
+        </div>
+      </div>`;
+  }
+
+  function renderHome() {
+    const n = summary.current;
+    const popped = lastStreak !== null && lastStreak !== n;
+    lastStreak = n;
+    const c = summary.sugarThisWeek;
+    const ateToday = sugar.has(keyOf(today));
+
+    app.innerHTML = `
+      <div class="page">
+        <div class="header">
+          <div>
+            <div class="hello">${state.name ? `Oi, ${esc(state.name)} 🎀` : "Oi, docinho 🎀"}</div>
+            <div class="date">${cap(fmt(today, { weekday: "long", day: "numeric", month: "long" }))}</div>
+          </div>
+          <button class="gear" data-act="settings" aria-label="Ajustes">${GEAR}</button>
+        </div>
+
+        <div class="card counter">
+          <div class="ribbon">🎀</div>
+          <div class="beat">💗</div>
+          <div><span class="big${popped ? " pop" : ""}">${n}</span></div>
+          <div class="unit">${n === 1 ? "dia sem açúcar" : "dias sem açúcar"}</div>
+          <div class="milestone">${milestoneText(n)}</div>
+          <div class="pills">
+            <div class="pill">🏆 Recorde: ${summary.best}</div>
+            <div class="pill">🌸 Total: ${summary.total}</div>
+          </div>
+        </div>
+
+        <div class="card week">
+          <div class="dots">
+            ${[0, 1].map(i => `<div class="dot${i < c ? " on" : ""}">${i < c ? "🍬" : "💗"}</div>`).join("")}
+          </div>
+          <div>
+            <div class="week-label">Essa semana</div>
+            <div class="week-msg${c === 1 ? " warn" : ""}">${weekMessage()}</div>
+          </div>
+        </div>
+
+        ${ateToday ? `
+          <div class="card ate">
+            <h3>🍬 Hoje não contou</h3>
+            <p>Tudo bem! Amanhã é um novo dia pra somar 💗</p>
+            <button class="link" data-act="undo-today">Desfazer (marquei sem querer)</button>
+          </div>` : `
+          <button class="btn red" data-act="ate">🧁 Comi açúcar</button>`}
+
+        ${calendarHTML()}
+      </div>`;
+  }
+
+  // ---------- Overlays ----------
+  const closeOverlay = () => { overlay.innerHTML = ""; };
+
+  function showNotice(outcome) {
+    const n = outcome === "reset"
+      ? { emoji: "💔", title: "A contagem zerou", tint: "var(--red)",
+          msg: "Foi a 2ª vez nessa semana, então a sequência recomeçou do zero.\n\nAmanhã é um novo começo, você consegue! 🎀" }
+      : { emoji: "🍬", title: "Tudo bem, acontece!", tint: "var(--pink-deep)",
+          msg: "Esse dia não vai contar, mas a sua sequência continua 💗\n\nAtenção: se comer açúcar de novo nessa semana, a contagem zera." };
+    overlay.innerHTML = `
+      <div class="scrim" data-act="close">
+        <div class="notice" style="--fill:${n.tint}">
+          <div class="bow">🎀</div>
+          <div class="emoji">${n.emoji}</div>
+          <h2 style="color:${n.tint}">${n.title}</h2>
+          <p>${n.msg}</p>
+          <button class="btn" data-act="close">Entendi 💗</button>
+        </div>
+      </div>`;
+  }
+
+  function handleOutcome(o) { if (o !== "removed") showNotice(o); }
+
+  function showDaySheet(k) {
+    const d = fromKey(k);
+    const has = sugar.has(k);
+    overlay.innerHTML = `
+      <div class="scrim bottom" data-act="close">
+        <div class="sheet">
+          <div class="sheet-group">
+            <div class="sheet-title">${fmt(d, { day: "numeric", month: "long" })}</div>
+            <button class="sheet-btn${has ? "" : " danger"}" data-act="toggle-day" data-key="${k}">
+              ${has ? "Desmarcar (não comi açúcar)" : "Comi açúcar nesse dia 🍬"}
+            </button>
+          </div>
+          <div class="sheet-group"><button class="sheet-btn cancel" data-act="close">Cancelar</button></div>
+        </div>
+      </div>`;
+  }
+
+  function showSettings() {
+    const t = keyOf(today);
+    overlay.innerHTML = `
+      <div class="scrim bottom" data-act="close">
+        <div class="settings">
+          <div class="settings-bar">Ajustes 🎀<button data-act="close">Pronto</button></div>
+          <div class="section-label">Você</div>
+          <div class="card"><input id="st-name" class="input" placeholder="Nome ou apelido" value="${esc(state.name)}" autocomplete="off"></div>
+          <div class="section-label">Desafio</div>
+          <div class="card">
+            <div class="field" style="margin:0">
+              <label for="st-date">Comecei em</label>
+              <input id="st-date" class="input" type="date" value="${state.startKey}" max="${t}">
+            </div>
+          </div>
+          <div class="section-foot">Você também pode tocar em qualquer dia do calendário pra marcar ou desmarcar açúcar.</div>
+          <div class="section-label">&nbsp;</div>
+          <div class="card">${rulesHTML}</div>
+          <div class="section-label">&nbsp;</div>
+          <button class="btn red" data-act="ask-reset">Recomeçar do zero</button>
+        </div>
+      </div>`;
+    const name = document.getElementById("st-name");
+    name.addEventListener("input", () => { state.name = name.value.trim(); save(); render(); });
+    const date = document.getElementById("st-date");
+    date.addEventListener("change", () => {
+      if (!date.value || date.value > keyOf(today)) { date.value = state.startKey; return; }
+      state.startKey = date.value; save(); recompute(); render();
+    });
+  }
+
+  function showResetConfirm() {
+    overlay.innerHTML = `
+      <div class="scrim bottom" data-act="close">
+        <div class="sheet">
+          <div class="sheet-group">
+            <div class="sheet-title">Apagar todo o histórico e começar hoje?</div>
+            <button class="sheet-btn danger" data-act="do-reset">Recomeçar</button>
+          </div>
+          <div class="sheet-group"><button class="sheet-btn cancel" data-act="close">Cancelar</button></div>
+        </div>
+      </div>`;
+  }
+
+  // ---------- Eventos ----------
+  document.addEventListener("click", e => {
+    const el = e.target.closest("[data-act],[data-day],[data-month]");
+    if (!el) return;
+    // Toque no fundo escuro fecha; toque dentro do conteúdo não
+    if (el.classList.contains("scrim") && e.target !== el) return;
+
+    if (el.dataset.month) {
+      viewMonth = new Date(viewMonth.getFullYear(), viewMonth.getMonth() + Number(el.dataset.month), 1);
+      render(); return;
+    }
+    if (el.dataset.day) { showDaySheet(el.dataset.day); return; }
+
+    switch (el.dataset.act) {
+      case "start": {
+        const nm = document.getElementById("ob-name").value.trim();
+        let dt = document.getElementById("ob-date").value || keyOf(today);
+        if (dt > keyOf(today)) dt = keyOf(today);
+        state.name = nm; state.startKey = dt; save(); recompute(); render();
+        break;
+      }
+      case "ate": { const o = toggleSugar(today); render(); handleOutcome(o); break; }
+      case "undo-today": toggleSugar(today); render(); break;
+      case "toggle-day": {
+        const o = toggleSugar(fromKey(el.dataset.key));
+        closeOverlay(); render(); handleOutcome(o);
+        break;
+      }
+      case "settings": showSettings(); break;
+      case "ask-reset": showResetConfirm(); break;
+      case "do-reset":
+        sugar = new Set(); state.startKey = keyOf(today); save(); recompute();
+        viewMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+        closeOverlay(); render();
+        break;
+      case "close": closeOverlay(); break;
+    }
+  });
+
+  // ---------- O dia vira sozinho ----------
+  function refreshDay() {
+    const t = todayDate();
+    if (t.getTime() !== today.getTime()) {
+      const followMonth = viewMonth.getFullYear() === today.getFullYear() && viewMonth.getMonth() === today.getMonth();
+      today = t;
+      if (followMonth) viewMonth = new Date(t.getFullYear(), t.getMonth(), 1);
+      recompute();
+      if (!overlay.innerHTML) render();
+    }
+  }
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshDay(); });
+  window.addEventListener("pageshow", refreshDay);
+  setInterval(refreshDay, 30000);
+
+  render();
+
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+})();
+</script>
+</body>
+</html>
