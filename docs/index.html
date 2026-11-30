@@ -202,6 +202,38 @@
   .section-label { font-size: 13px; font-weight: 600; color: var(--text-soft); text-transform: uppercase; margin: 18px 4px 6px; }
   .section-foot { font-size: 13px; color: var(--text-soft); margin: 6px 4px 0; line-height: 1.35; }
   .settings .card { padding: 16px; border-radius: 18px; }
+
+  /* Moedas e lojinha */
+  .header-actions { display: flex; gap: 8px; align-items: center; flex-shrink: 0; }
+  .coin-chip {
+    height: 44px; padding: 0 14px; border-radius: 999px; background: #fff;
+    font-size: 17px; font-weight: 800; color: #B7791F;
+    box-shadow: 0 3px 6px rgba(236,92,147,.15);
+  }
+  .shop-cta { display: flex; align-items: center; gap: 14px; text-align: left; width: 100%; }
+  .shop-cta .bag { font-size: 38px; }
+  .shop-cta .t { font-size: 17px; font-weight: 800; }
+  .shop-cta .s { font-size: 14px; font-weight: 500; color: var(--text-soft); margin-top: 2px; }
+  .shop-cta .go { margin-left: auto; }
+  .balance { text-align: center; padding: 22px 16px; }
+  .balance .n { font-size: 52px; font-weight: 900; color: #D69E2E; line-height: 1.1; }
+  .balance .l { font-size: 15px; font-weight: 700; }
+  .balance .h { font-size: 13px; font-weight: 500; color: var(--text-soft); margin-top: 6px; }
+  .item { display: flex; gap: 14px; align-items: center; margin-bottom: 12px; }
+  .item .e { font-size: 32px; width: 52px; height: 52px; border-radius: 18px; background: var(--bg-top); display: grid; place-items: center; flex-shrink: 0; }
+  .item .info { flex: 1; min-width: 0; }
+  .item .name { font-size: 16px; font-weight: 800; line-height: 1.2; }
+  .item .lim { font-size: 13px; font-weight: 600; color: var(--text-soft); margin-top: 2px; }
+  .buy {
+    padding: 10px 14px; border-radius: 999px; font-size: 15px; font-weight: 800;
+    background: var(--pink-deep); color: #fff; flex-shrink: 0; white-space: nowrap;
+  }
+  .buy:disabled { background: var(--pink-soft); color: var(--text-soft); }
+  .hist { display: flex; align-items: center; gap: 10px; padding: 10px 0; font-size: 15px; font-weight: 600; }
+  .hist + .hist { border-top: 1px solid var(--pink-soft); }
+  .hist .d { font-size: 13px; color: var(--text-soft); font-weight: 500; }
+  .hist button { margin-left: auto; font-size: 13px; font-weight: 700; color: var(--text-soft); padding: 4px 6px; }
+  .empty { font-size: 14px; color: var(--text-soft); text-align: center; padding: 6px 0; }
 </style>
 </head>
 <body>
@@ -255,8 +287,9 @@
 
   // ---------- Dados (ficam no aparelho) ----------
   const LS = "semacucar.v1";
-  let state = { name: "", startKey: null, sugarDays: [] };
+  let state = { name: "", startKey: null, sugarDays: [], purchases: [] };
   try { Object.assign(state, JSON.parse(localStorage.getItem(LS)) || {}); } catch {}
+  if (!Array.isArray(state.purchases)) state.purchases = [];
   let sugar = new Set(state.sugarDays);
   const save = () => { state.sugarDays = [...sugar].sort(); localStorage.setItem(LS, JSON.stringify(state)); };
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
@@ -284,6 +317,33 @@
     if (sugar.has(k)) { sugar.delete(k); save(); recompute(); return "removed"; }
     sugar.add(k); save(); recompute();
     return summary.resetDays.has(k) ? "reset" : "counted";
+  }
+
+  // ---------- Lojinha ----------
+  // 1 moeda por dia sem açúcar (o mesmo número do "Total"). Desmarcar/marcar dias ajusta sozinho.
+  const SHOP = [
+    { id: "docinho", emoji: "🍰", name: "Docinho leve", price: 10, monthly: 1 },
+    { id: "praia", emoji: "🏖️", name: "Uma ida à praia", price: 5, total: 3 },
+    { id: "presente", emoji: "🎁", name: "Presente do namorado", price: 15 },
+  ];
+  const itemById = id => SHOP.find(i => i.id === id);
+  const spent = () => state.purchases.reduce((s, p) => s + (itemById(p.item)?.price || 0), 0);
+  const coins = () => Math.max(0, summary.total - spent());
+  const monthOf = k => k.slice(0, 7);
+
+  function itemState(it) {
+    const mine = state.purchases.filter(p => p.item === it.id);
+    if (it.monthly) {
+      const used = mine.filter(p => monthOf(p.key) === monthOf(keyOf(today))).length;
+      if (used >= it.monthly) return { ok: false, lim: "Já usado esse mês · volta dia 1º 🗓️" };
+      return { ok: true, lim: `Limite: ${it.monthly} por mês` };
+    }
+    if (it.total) {
+      const left = it.total - mine.length;
+      if (left <= 0) return { ok: false, lim: `Esgotado (usou as ${it.total}) ✨` };
+      return { ok: true, lim: `Restam ${left} de ${it.total}` };
+    }
+    return { ok: true, lim: "Sem limite 💗" };
   }
 
   // ---------- Helpers de HTML ----------
@@ -398,7 +458,10 @@
             <div class="hello">${state.name ? `Oi, ${esc(state.name)} 🎀` : "Oi, docinho 🎀"}</div>
             <div class="date">${cap(fmt(today, { weekday: "long", day: "numeric", month: "long" }))}</div>
           </div>
-          <button class="gear" data-act="settings" aria-label="Ajustes">${GEAR}</button>
+          <div class="header-actions">
+            <button class="coin-chip" data-act="shop" aria-label="Moedas">🪙 ${coins()}</button>
+            <button class="gear" data-act="settings" aria-label="Ajustes">${GEAR}</button>
+          </div>
         </div>
 
         <div class="card counter">
@@ -430,6 +493,15 @@
             <button class="link" data-act="undo-today">Desfazer (marquei sem querer)</button>
           </div>` : `
           <button class="btn red" data-act="ate">🧁 Comi açúcar</button>`}
+
+        <button class="card shop-cta" data-act="shop">
+          <div class="bag">🛍️</div>
+          <div>
+            <div class="t">Lojinha</div>
+            <div class="s">Você tem ${coins()} ${coins() === 1 ? "moeda" : "moedas"} 🪙 pra trocar</div>
+          </div>
+          <div class="go">${chev(1)}</div>
+        </button>
 
         ${calendarHTML()}
       </div>`;
@@ -519,6 +591,94 @@
       </div>`;
   }
 
+  function showShop() {
+    const c = coins();
+    const items = SHOP.map(it => {
+      const st = itemState(it);
+      const missing = it.price - c;
+      const label = !st.ok ? "🔒" : missing > 0 ? `Faltam ${missing}` : `${it.price} 🪙`;
+      return `
+        <div class="item">
+          <div class="e">${it.emoji}</div>
+          <div class="info">
+            <div class="name">${it.name}</div>
+            <div class="lim">${it.price} moedas</div>
+            <div class="lim">${st.lim}</div>
+          </div>
+          <button class="buy" data-act="ask-buy" data-item="${it.id}" ${st.ok && missing <= 0 ? "" : "disabled"}>${label}</button>
+        </div>`;
+    }).join("");
+    const hist = [...state.purchases].reverse().map(p => {
+      const it = itemById(p.item);
+      if (!it) return "";
+      return `<div class="hist"><span>${it.emoji}</span><div>${it.name}<div class="d">${fmt(fromKey(p.key), { day: "numeric", month: "long" })} · −${it.price} 🪙</div></div>
+        <button data-act="ask-undo-buy" data-id="${p.id}">Desfazer</button></div>`;
+    }).join("");
+
+    overlay.innerHTML = `
+      <div class="scrim bottom" data-act="close">
+        <div class="settings">
+          <div class="settings-bar">Lojinha 🛍️<button data-act="close">Pronto</button></div>
+          <div class="card balance">
+            <div class="n">🪙 ${c}</div>
+            <div class="l">${c === 1 ? "moeda" : "moedas"}</div>
+            <div class="h">Cada dia sem açúcar vale 1 moeda 💗</div>
+          </div>
+          <div class="section-label">Recompensas</div>
+          <div class="card">${items}</div>
+          <div class="section-label">Meus resgates</div>
+          <div class="card">${hist || '<div class="empty">Nada resgatado ainda. Junta moedinhas! 🌸</div>'}</div>
+        </div>
+      </div>`;
+  }
+
+  function showBuyConfirm(id) {
+    const it = itemById(id);
+    overlay.innerHTML = `
+      <div class="scrim bottom" data-act="shop">
+        <div class="sheet">
+          <div class="sheet-group">
+            <div class="sheet-title">Trocar ${it.price} moedas por ${it.emoji} ${it.name}?</div>
+            <button class="sheet-btn" data-act="buy" data-item="${id}">Trocar 🪙</button>
+          </div>
+          <div class="sheet-group"><button class="sheet-btn cancel" data-act="shop">Cancelar</button></div>
+        </div>
+      </div>`;
+  }
+
+  function showUndoBuy(pid) {
+    const p = state.purchases.find(x => x.id === pid);
+    const it = p && itemById(p.item);
+    if (!it) return;
+    overlay.innerHTML = `
+      <div class="scrim bottom" data-act="shop">
+        <div class="sheet">
+          <div class="sheet-group">
+            <div class="sheet-title">Desfazer o resgate de ${it.emoji} ${it.name}? As ${it.price} moedas voltam pra você.</div>
+            <button class="sheet-btn danger" data-act="undo-buy" data-id="${pid}">Desfazer resgate</button>
+          </div>
+          <div class="sheet-group"><button class="sheet-btn cancel" data-act="shop">Cancelar</button></div>
+        </div>
+      </div>`;
+  }
+
+  function buy(id) {
+    const it = itemById(id);
+    if (!it || !itemState(it).ok || coins() < it.price) { showShop(); return; }
+    state.purchases.push({ id: Date.now().toString(36), item: id, key: keyOf(today) });
+    save(); render();
+    overlay.innerHTML = `
+      <div class="scrim" data-act="close">
+        <div class="notice">
+          <div class="bow">🎀</div>
+          <div class="emoji">${it.emoji}</div>
+          <h2 style="color:var(--pink-deep)">Resgatado!</h2>
+          <p>Você resgatou: ${it.name}! 🥳\nMostra essa tela pro seu namorado pra receber 💗\n\nSobraram ${coins()} 🪙</p>
+          <button class="btn" data-act="shop">Voltar pra lojinha</button>
+        </div>
+      </div>`;
+  }
+
   // ---------- Eventos ----------
   document.addEventListener("click", e => {
     const el = e.target.closest("[data-act],[data-day],[data-month]");
@@ -548,9 +708,17 @@
         break;
       }
       case "settings": showSettings(); break;
+      case "shop": showShop(); break;
+      case "ask-buy": showBuyConfirm(el.dataset.item); break;
+      case "buy": buy(el.dataset.item); break;
+      case "ask-undo-buy": showUndoBuy(el.dataset.id); break;
+      case "undo-buy":
+        state.purchases = state.purchases.filter(p => p.id !== el.dataset.id);
+        save(); render(); showShop();
+        break;
       case "ask-reset": showResetConfirm(); break;
       case "do-reset":
-        sugar = new Set(); state.startKey = keyOf(today); save(); recompute();
+        sugar = new Set(); state.purchases = []; state.startKey = keyOf(today); save(); recompute();
         viewMonth = new Date(today.getFullYear(), today.getMonth(), 1);
         closeOverlay(); render();
         break;

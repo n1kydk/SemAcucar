@@ -1,5 +1,5 @@
 // Funciona offline: tenta a rede primeiro (pra receber atualizações), senão usa o cache.
-const CACHE = "semacucar-v1";
+const CACHE = "semacucar-v2";
 const FILES = ["./", "index.html", "manifest.json", "icon-180.png", "icon-192.png", "icon-512.png"];
 
 self.addEventListener("install", e => {
