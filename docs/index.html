@@ -233,6 +233,36 @@
   .hist + .hist { border-top: 1px solid var(--pink-soft); }
   .hist .d { font-size: 13px; color: var(--text-soft); font-weight: 500; }
   .hist button { margin-left: auto; font-size: 13px; font-weight: 700; color: var(--text-soft); padding: 4px 6px; }
+  /* Sequência perfeita + voucher */
+  .streak { width: 100%; text-align: left; display: block; }
+  .streak-top { display: flex; align-items: center; gap: 12px; }
+  .fire { font-size: 40px; line-height: 1; }
+  .fire.off { filter: grayscale(1); opacity: .45; }
+  .streak-n { font-size: 30px; font-weight: 900; color: #F08A24; line-height: 1; }
+  .streak-l { font-size: 13px; font-weight: 700; color: var(--text-soft); text-transform: uppercase; letter-spacing: .3px; margin-top: 3px; }
+  .vchip {
+    margin-left: auto; padding: 8px 12px; border-radius: 999px; flex-shrink: 0;
+    background: #FFF3D6; color: #B7791F; font-size: 15px; font-weight: 800;
+  }
+  .vchip.has { background: #FFE08A; box-shadow: 0 0 0 2px #F6C343 inset; animation: shine 1.6s ease-in-out infinite alternate; }
+  @keyframes shine { to { box-shadow: 0 0 0 2px #F6C343 inset, 0 0 14px rgba(246,195,67,.8); } }
+  .flames { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin: 16px 0 10px; }
+  .flame {
+    aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; font-size: 18px;
+    background: var(--bg-top);
+  }
+  .flame.done { background: #FFD9A8; }
+  .flame.now { box-shadow: inset 0 0 0 2.5px #F08A24; animation: beat .9s ease-in-out infinite alternate; }
+  .flame.goal { opacity: .55; }
+  .streak-msg { font-size: 14px; font-weight: 600; color: var(--text-soft); text-align: center; }
+  .ticket {
+    position: relative; text-align: center; padding: 22px 18px;
+    background: linear-gradient(135deg, #FFF3D6, #FFE08A); border: 2px dashed #E0A82E; border-radius: 22px;
+  }
+  .ticket .e { font-size: 54px; }
+  .ticket .t { font-size: 20px; font-weight: 900; color: #9C5B12; margin-top: 4px; }
+  .ticket .s { font-size: 14px; font-weight: 600; color: #9C6B2E; margin-top: 6px; line-height: 1.35; }
+  .ticket .n { font-size: 15px; font-weight: 800; color: #9C5B12; margin-top: 12px; }
   .empty { font-size: 14px; color: var(--text-soft); text-align: center; padding: 6px 0; }
 </style>
 </head>
@@ -263,7 +293,7 @@
   // - 2º açúcar na mesma semana (dom→sáb) zera; depois o contador semanal recomeça.
   // Tudo derivado de (início + dias com açúcar), então desmarcar desfaz o reset também.
   function summarize(startKey, sugar, today) {
-    const s = { current: 0, best: 0, total: 0, earned: 0, sugarThisWeek: 0, resetThisWeek: false, resetDays: new Set() };
+    const s = { current: 0, best: 0, total: 0, earned: 0, perfectRun: 0, bestPerfect: 0, vouchers: 0, sugarThisWeek: 0, resetThisWeek: false, resetDays: new Set() };
     if (!startKey) return s;
     let day = fromKey(startKey);
     if (day > today) return s;
@@ -272,6 +302,15 @@
       const ws = weekStartKey(day);
       if (ws !== week) { week = ws; count = 0; resetInWeek = false; }
       const k = keyOf(day);
+      // Sequência perfeita (estilo Duolingo): qualquer doce zera; conta só dias já terminados.
+      // A cada 7 dias perfeitos seguidos, 1 voucher.
+      if (sugar.has(k)) s.perfectRun = 0;
+      else if (day < today) {
+        s.perfectRun++;
+        s.bestPerfect = Math.max(s.bestPerfect, s.perfectRun);
+        if (s.perfectRun % 7 === 0) s.vouchers++;
+      }
+
       if (sugar.has(k)) {
         count++;
         if (count >= 2) { s.current = 0; count = 0; resetInWeek = true; s.resetDays.add(k); }
@@ -291,6 +330,7 @@
   let state = { name: "", startKey: null, sugarDays: [], purchases: [] };
   try { Object.assign(state, JSON.parse(localStorage.getItem(LS)) || {}); } catch {}
   if (!Array.isArray(state.purchases)) state.purchases = [];
+  if (!Array.isArray(state.vouchersUsed)) state.vouchersUsed = [];
   let sugar = new Set(state.sugarDays);
   const save = () => { state.sugarDays = [...sugar].sort(); localStorage.setItem(LS, JSON.stringify(state)); };
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
@@ -331,6 +371,112 @@
   const spent = () => state.purchases.reduce((s, p) => s + (itemById(p.item)?.price || 0), 0);
   const coins = () => Math.max(0, summary.earned - spent());
   const monthOf = k => k.slice(0, 7);
+
+  const vouchersLeft = () => Math.max(0, summary.vouchers - state.vouchersUsed.length);
+
+  function streakCardHTML() {
+    const run = summary.perfectRun;
+    const ateToday = sugar.has(keyOf(today));
+    const inCycle = run % 7;
+    const v = vouchersLeft();
+    let flames = "";
+    for (let i = 0; i < 7; i++) {
+      if (i < inCycle) flames += `<div class="flame done">🔥</div>`;
+      else if (i === inCycle && !ateToday) flames += `<div class="flame now">${i === 6 ? "🎟️" : ""}</div>`;
+      else flames += `<div class="flame${i === 6 ? " goal" : ""}">${i === 6 ? "🎟️" : ""}</div>`;
+    }
+    const left = 7 - inCycle;
+    let msg;
+    if (ateToday) msg = "Hoje teve docinho, a sequência perfeita recomeça amanhã 🔥";
+    else if (run > 0 && inCycle === 0) msg = "🎉 Semana perfeita! Voucher ganho. Bora pra próxima!";
+    else if (left === 1) msg = "Último dia! Termina hoje sem doce e o voucher cai à meia-noite 🎟️";
+    else msg = `Faltam ${left} dias sem doce pro voucher 🎟️`;
+    return `
+      <button class="card streak" data-act="vouchers">
+        <div class="streak-top">
+          <div class="fire${run === 0 ? " off" : ""}">🔥</div>
+          <div>
+            <div class="streak-n">${run}</div>
+            <div class="streak-l">Sequência perfeita</div>
+          </div>
+          <div class="vchip${v ? " has" : ""}">🎟️ ${v}</div>
+        </div>
+        <div class="flames">${flames}</div>
+        <div class="streak-msg">${msg}</div>
+      </button>`;
+  }
+
+  function showVouchers() {
+    const v = vouchersLeft();
+    const hist = [...state.vouchersUsed].reverse().map(u => `
+      <div class="hist"><span>🎟️</span><div>Voucher usado<div class="d">${fmt(fromKey(u.key), { day: "numeric", month: "long" })}</div></div>
+        <button data-act="ask-undo-voucher" data-id="${u.id}">Desfazer</button></div>`).join("");
+    overlay.innerHTML = `
+      <div class="scrim bottom" data-act="close">
+        <div class="settings">
+          <div class="settings-bar">Vouchers 🎟️<button data-act="close">Pronto</button></div>
+          <div class="ticket">
+            <div class="e">🍬</div>
+            <div class="t">Voucher Doce Leve</div>
+            <div class="s">Vale 1 doce leve, quando você quiser.<br>Quem paga é o namorado 💗</div>
+            <div class="n">Você tem ${v} ${v === 1 ? "voucher" : "vouchers"}</div>
+          </div>
+          <div style="height:14px"></div>
+          <button class="btn" data-act="ask-voucher" ${v ? "" : "disabled style=\"opacity:.45\""}>Usar um voucher 🎟️</button>
+          <div class="section-label">Como ganhar</div>
+          <div class="card">
+            <div class="rule"><span>🔥</span><span>Cada dia inteiro sem nenhum doce soma +1 na sequência perfeita.</span></div>
+            <div class="rule"><span>🎟️</span><span>A cada 7 dias seguidos, você ganha 1 voucher (cai à meia-noite do 7º dia).</span></div>
+            <div class="rule"><span>🍬</span><span>Qualquer doce zera a sequência perfeita, mas os vouchers que você já ganhou ficam guardados.</span></div>
+            <div class="rule" style="margin:0"><span>🏆</span><span>Seu recorde: ${summary.bestPerfect} ${summary.bestPerfect === 1 ? "dia" : "dias"} perfeitos seguidos.</span></div>
+          </div>
+          <div class="section-label">Vouchers usados</div>
+          <div class="card">${hist || '<div class="empty">Nenhum usado ainda 🌸</div>'}</div>
+        </div>
+      </div>`;
+  }
+
+  function showVoucherConfirm() {
+    overlay.innerHTML = `
+      <div class="scrim bottom" data-act="vouchers">
+        <div class="sheet">
+          <div class="sheet-group">
+            <div class="sheet-title">Usar 1 voucher pra pedir um doce leve agora?</div>
+            <button class="sheet-btn" data-act="use-voucher">Usar voucher 🎟️</button>
+          </div>
+          <div class="sheet-group"><button class="sheet-btn cancel" data-act="vouchers">Cancelar</button></div>
+        </div>
+      </div>`;
+  }
+
+  function useVoucher() {
+    if (!vouchersLeft()) { showVouchers(); return; }
+    state.vouchersUsed.push({ id: Date.now().toString(36), key: keyOf(today) });
+    save(); render();
+    overlay.innerHTML = `
+      <div class="scrim" data-act="close">
+        <div class="notice">
+          <div class="bow">🎀</div>
+          <div class="emoji">🎟️🍬</div>
+          <h2 style="color:var(--pink-deep)">Voucher usado!</h2>
+          <p>Mostra essa tela pro seu namorado: ele te deve um doce leve 💗\n\nVocê mereceu, foi uma semana inteira! 🔥</p>
+          <button class="btn" data-act="close">Eba! 🥳</button>
+        </div>
+      </div>`;
+  }
+
+  function showUndoVoucher(id) {
+    overlay.innerHTML = `
+      <div class="scrim bottom" data-act="vouchers">
+        <div class="sheet">
+          <div class="sheet-group">
+            <div class="sheet-title">Desfazer? O voucher volta pra você.</div>
+            <button class="sheet-btn danger" data-act="undo-voucher" data-id="${id}">Desfazer</button>
+          </div>
+          <div class="sheet-group"><button class="sheet-btn cancel" data-act="vouchers">Cancelar</button></div>
+        </div>
+      </div>`;
+  }
 
   function itemState(it) {
     const mine = state.purchases.filter(p => p.item === it.id);
@@ -403,7 +549,7 @@
     const hit = goals.find(g => g[0] === n);
     if (hit) return `🎉 ${hit[1]} sem açúcar! Que orgulho!`;
     const next = goals.find(g => g[0] > n);
-    if (next) { const left = next[0] - n; return `Faltam ${left} ${left === 1 ? "dia" : "dias"} pra ${next[1]} 💪`; }
+    if (next) { const left = next[0] - n; return `${left === 1 ? "Falta 1 dia" : `Faltam ${left} dias`} pra ${next[1]} 💪`; }
     return "Você é imparável! 👑";
   }
 
@@ -476,6 +622,8 @@
             <div class="pill">🌸 Total: ${summary.total}</div>
           </div>
         </div>
+
+        ${streakCardHTML()}
 
         <div class="card week">
           <div class="dots">
@@ -710,6 +858,14 @@
       }
       case "settings": showSettings(); break;
       case "shop": showShop(); break;
+      case "vouchers": showVouchers(); break;
+      case "ask-voucher": showVoucherConfirm(); break;
+      case "use-voucher": useVoucher(); break;
+      case "ask-undo-voucher": showUndoVoucher(el.dataset.id); break;
+      case "undo-voucher":
+        state.vouchersUsed = state.vouchersUsed.filter(u => u.id !== el.dataset.id);
+        save(); render(); showVouchers();
+        break;
       case "ask-buy": showBuyConfirm(el.dataset.item); break;
       case "buy": buy(el.dataset.item); break;
       case "ask-undo-buy": showUndoBuy(el.dataset.id); break;
@@ -719,7 +875,7 @@
         break;
       case "ask-reset": showResetConfirm(); break;
       case "do-reset":
-        sugar = new Set(); state.purchases = []; state.startKey = keyOf(today); save(); recompute();
+        sugar = new Set(); state.purchases = []; state.vouchersUsed = []; state.startKey = keyOf(today); save(); recompute();
         viewMonth = new Date(today.getFullYear(), today.getMonth(), 1);
         closeOverlay(); render();
         break;
